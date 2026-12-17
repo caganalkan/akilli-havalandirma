@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zonguldak Akıllı Havalandırma Karar Destek Sistemi</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Toner dostu sade kaydırıcı stili */
+    input[type="range"] {
+      accent-color: #0284c7;
+    }
+    /* Yumuşak sekme geçişi */
+    .tab-content {
+      animation: fadeIn 0.2s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Yazdırma sırasında sade görünüm */
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Üst Başlık (Sade, Beyaz Arka Planlı, Toner Dostu) -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Basit SVG Logo -->
+        <div class="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-sky-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+            Zonguldak Akıllı Havalandırma
+          </h1>
+          <p class="text-xs text-slate-500">Karar Destek Sistemi · Çatalağzı Prototipi</p>
+        </div>
+      </div>
+
+      <button id="btnFetchLive" class="no-print flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-sm shrink-0">
+        <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span class="hidden sm:inline">Canlı Verileri Güncelle</span>
+        <span class="sm:hidden">Güncelle</span>
+      </button>
+    </div>
+
+    <!-- Sekme Menüsü (4 Ana Sekme) -->
+    <nav class="no-print max-w-3xl mx-auto px-2 sm:px-4 flex border-t border-slate-100 overflow-x-auto">
+      <button data-tab="panel" class="tab-btn flex-1 min-w-[78px] py-2.5 px-2 text-xs font-semibold border-b-2 border-sky-600 text-sky-700 whitespace-nowrap transition">
+        Ana Panel
+      </button>
+      <button data-tab="tahmin" class="tab-btn flex-1 min-w-[78px] py-2.5 px-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+        Tahmin
+      </button>
+      <button data-tab="kaynaklar" class="tab-btn flex-1 min-w-[78px] py-2.5 px-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+        Kaynaklar
+      </button>
+      <button data-tab="tasarruf" class="tab-btn flex-1 min-w-[78px] py-2.5 px-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+        Tasarruf
+      </button>
+    </nav>
+  </header>
+
+  <!-- Durum Bilgi Mesajı (API veya Simülasyon Bilgisi) -->
+  <div id="statusBanner" class="max-w-3xl w-full mx-auto px-4 pt-3">
+    <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex items-center gap-2">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+        <span id="statusText">Başlangıç simülasyon verisi yüklü. Gerçek veriler için "Canlı Verileri Güncelle" butonuna tıklayın.</span>
+      </div>
+      <span id="lastUpdateTime" class="text-[11px] text-slate-400 shrink-0"></span>
+    </div>
+  </div>
+
+  <!-- Ana İçerik Alanı -->
+  <main class="max-w-3xl w-full mx-auto px-4 py-4 flex-1">
+
+    <!-- ========================================================= -->
+    <!-- 1. SEKME: ANA PANEL (AKILLI HAVALANDIRMA YARDIMCISI)      -->
+    <!-- ========================================================= -->
+    <section id="tab-panel" class="tab-content space-y-4">
+
+      <!-- Risk Skoru ve Pencere Açma Önerisi Kartı -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm text-center">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          Hava Kalitesi Risk Skoru (0–100)
+        </p>
+
+        <!-- Yarım Daire Gösterge (SVG Gauge) -->
+        <div class="relative w-56 h-32 mx-auto">
+          <svg viewBox="0 0 200 110" class="w-full h-full overflow-visible">
+            <!-- Arka Plan Yayı -->
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e2e8f0" stroke-width="18" stroke-linecap="round"/>
+            <!-- Dinamik Renkli Yay -->
+            <path id="gaugeArc" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#f59e0b" stroke-width="18" stroke-linecap="round"
+                  stroke-dasharray="251.2" stroke-dashoffset="125.6" style="transition: stroke-dashoffset 0.5s ease, stroke 0.4s ease;"/>
+          </svg>
+          <!-- Skor Metni -->
+          <div class="absolute inset-x-0 bottom-0 flex flex-col items-center">
+            <span id="riskScoreValue" class="text-4xl font-extrabold text-slate-900">50</span>
+            <span id="riskLevelBadge" class="mt-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              Orta (Düzey 3)
+            </span>
+          </div>
+        </div>
+
+        <!-- Pencere Açma Önerisi Kutusu -->
+        <div id="recommendationBox" class="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center gap-4 text-left">
+          <div class="w-12 h-12 rounded-xl bg-white border border-amber-200 flex items-center justify-center shrink-0">
+            <!-- Pencere SVG İkonu -->
+            <svg class="w-7 h-7 text-amber-600" id="windowIcon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="4" y="4" width="16" height="16" rx="2"/>
+              <path d="M12 4v16M4 12h16"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Pencere Açma Önerisi</p>
+            <p id="ventilationTime" class="text-xl font-bold text-slate-900">20 dakika</p>
+            <p id="ventilationNote" class="text-xs text-slate-600">Kısa süreli ve karşılıklı (çapraz) havalandırma uygundur.</p>
+          </div>
+        </div>
+
+        <!-- Anlık Özet Değerler -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[11px] text-slate-500">Rüzgâr Hızı</p>
+            <p class="text-sm font-bold text-slate-800"><span id="dispWindSpeed">12</span> km/sa</p>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[11px] text-slate-500">Rüzgâr Yönü</p>
+            <p class="text-sm font-bold text-slate-800"><span id="dispWindDir">Kuzey (15°)</span></p>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[11px] text-slate-500">Sıcaklık</p>
+            <p class="text-sm font-bold text-slate-800"><span id="dispTemp">14</span> °C</p>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[11px] text-slate-500">PM2.5</p>
+            <p class="text-sm font-bold text-slate-800"><span id="dispPm25">28</span> µg/m³</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simülasyon Modu Kartı -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Simülasyon Modu (Manuel Test)</h2>
+            <p class="text-xs text-slate-500">Değerleri kaydırarak 9. sınıf matematiksel risk modelinin tepkisini görün.</p>
+          </div>
+          <span class="text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-full">İnteraktif</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- PM2.5 Kaydırıcı -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="sliderPm25" class="font-medium text-slate-700">PM2.5 Partikül Yoğunluğu (µg/m³)</label>
+              <span class="font-bold text-slate-900"><span id="valPm25">28</span> µg/m³</span>
+            </div>
+            <input id="sliderPm25" type="range" min="5" max="120" value="28" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Rüzgâr Hızı Kaydırıcı -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="sliderWindSpeed" class="font-medium text-slate-700">Rüzgâr Hızı (km/sa) — <em>Hız arttıkça seyrelme artar</em></label>
+              <span class="font-bold text-slate-900"><span id="valWindSpeed">12</span> km/sa</span>
+            </div>
+            <input id="sliderWindSpeed" type="range" min="0" max="50" value="12" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Rüzgâr Yönü Kaydırıcı -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="sliderWindDir" class="font-medium text-slate-700">Rüzgâr Yönü (0–360°)</label>
+              <span class="font-bold text-slate-900"><span id="valWindDir">15° (Kuzey)</span></span>
+            </div>
+            <input id="sliderWindDir" type="range" min="0" max="360" value="15" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Sıcaklık Kaydırıcı -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label for="sliderTemp" class="font-medium text-slate-700">Dış Sıcaklık (°C) — <em>Soğukta ısınma emisyonu artar</em></label>
+              <span class="font-bold text-slate-900"><span id="valTemp">14</span> °C</span>
+            </div>
+            <input id="sliderTemp" type="range" min="-5" max="35" value="14" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <!-- Matematiksel Model Açıklaması (Toner Dostu Sade Kutu) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-600">
+        <p class="font-semibold text-slate-800 mb-1">Hesaplama Mantığı (9. Sınıf Ağırlıklı Puanlama):</p>
+        <p>Risk Skoru (0–100) = <span class="font-semibold text-slate-800">%55 PM2.5 Oranı</span> + <span class="font-semibold text-slate-800">%20 Rüzgâr Hızı Seyrelmesi</span> + <span class="font-semibold text-slate-800">%15 Rüzgâr Yönü (Santral Açısı)</span> + <span class="font-semibold text-slate-800">%10 Sıcaklık (Isınma Etkisi)</span></p>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. SEKME: HAVA KALİTESİ TAHMİNİ                           -->
+    <!-- ========================================================= -->
+    <section id="tab-tahmin" class="tab-content hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">Saatlik Risk Skoru Tahmini (Önümüzdeki 6 Saat)</h2>
+        <p class="text-xs text-slate-500 mt-0.5 mb-4">Kirlilik çarpanı ve rüzgâr etkisine göre gün içi havalandırma planlaması.</p>
+
+        <!-- Basit HTML/CSS Çubuk Grafik -->
+        <div id="forecastChart" class="h-44 flex items-end justify-between gap-2 sm:gap-4 px-2 pt-6 pb-2 border-b border-slate-200">
+          <!-- JavaScript ile dinamik doldurulur -->
+        </div>
+        <div id="forecastLabels" class="flex justify-between gap-2 sm:gap-4 px-2 pt-2 text-[11px] font-medium text-slate-500">
+          <!-- JavaScript ile saat etiketleri doldurulur -->
+        </div>
+      </div>
+
+      <!-- Saatlik Durum Listesi -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900 mb-3">Saatlik Havalandırma Planı</h3>
+        <div id="forecastList" class="divide-y divide-slate-100">
+          <!-- JavaScript ile dinamik doldurulur -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 3. SEKME: YAKINDAKİ KİRLİLİK KAYNAKLARI                   -->
+    <!-- ========================================================= -->
+    <section id="tab-kaynaklar" class="tab-content hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Yakındaki Kirlilik Kaynakları</h2>
+            <p class="text-xs text-slate-500">Mevcut rüzgâr yönüne göre kaynakların eve olan etkisi dinamik hesaplanır.</p>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-800 shrink-0">
+            Rüzgâr: <span id="sourcesWindSummary">Kuzey (15°)</span>
+          </div>
+        </div>
+
+        <div id="sourcesList" class="space-y-3">
+          <!-- JavaScript ile dinamik doldurulur -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 4. SEKME: TASARRUF HESAPLAYICISI                          -->
+    <!-- ========================================================= -->
+    <section id="tab-tasarruf" class="tab-content hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Emisyon Azaltma ve Tasarruf Hesaplayıcısı</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Doğru havalandırma ve kombi/ısıtma kontrolüyle elde edeceğiniz aylık kazanç.</p>
+        </div>
+
+        <!-- Yakıt Türü Seçimi -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-2">Isıtma Yakıt Türü</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="fuelGas" type="button" class="fuel-btn py-2.5 px-4 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 text-sm font-bold transition">
+              Doğalgaz
+            </button>
+            <button id="fuelCoal" type="button" class="fuel-btn py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 transition">
+              Kömür
+            </button>
+          </div>
+        </div>
+
+        <!-- Kombi/Isıtma Kısma Kaydırıcısı -->
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <label for="sliderSavings" class="font-semibold text-slate-700">Kombiyi / Isıtmayı Ne Kadar Kısabilirim? (%)</label>
+            <span class="font-bold text-sky-700 text-sm">%<span id="valSavings">10</span></span>
+          </div>
+          <input id="sliderSavings" type="range" min="0" max="40" value="10" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>%0</span>
+            <span>%20</span>
+            <span>%40</span>
+          </div>
+        </div>
+
+        <!-- Sonuç Kartları -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-white border border-emerald-200 flex items-center justify-center shrink-0">
+              <span class="text-xl font-bold text-emerald-700">₺</span>
+            </div>
+            <div>
+              <p class="text-xs font-medium text-emerald-800">Tahmini Aylık Yakıt Tasarrufu</p>
+              <p id="resultMoney" class="text-2xl font-extrabold text-emerald-900">₺250</p>
+            </div>
+          </div>
+
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-white border border-sky-200 flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6 text-sky-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs font-medium text-sky-800">Aylık CO₂ Emisyon Azaltımı</p>
+              <p id="resultCo2" class="text-2xl font-extrabold text-sky-900">35 kg</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <strong>Hesaplama Varsayımları (Oran-Orantı):</strong> Ortalama kış ayı faturası Doğalgaz için <strong>2.500 ₺ / 350 kg CO₂</strong>, Kömür için <strong>2.200 ₺ / 650 kg CO₂</strong> kabul edilmiştir. Seçilen yüzde doğrudan bu değerlerle çarpılarak aylık tasarruf bulunur.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Alt Bilgi -->
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-400">
+    TÜBİTAK 2204-A Araştırma Projesi Prototipi · Zonguldak / Çatalağzı
+  </footer>
+
+  <!-- Uygulama Mantığı (Sade JavaScript) -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. BAŞLANGIÇ DURUMU VE ÖRNEK VERİLER
+    // ---------------------------------------------------------
+    const state = {
+      pm25: 28,
+      windSpeed: 12,
+      windDir: 15, // 0=Kuzey, 90=Doğu, 180=Güney, 270=Batı
+      temp: 14,
+      fuel: 'gas', // 'gas' veya 'coal'
+      savingsPercent: 10,
+      hourlyForecast: [
+        { hour: '14:00', pm25: 18, windSpeed: 15, windDir: 30, temp: 15 },
+        { hour: '15:00', pm25: 24, windSpeed: 12, windDir: 20, temp: 14 },
+        { hour: '16:00', pm25: 32, windSpeed: 10, windDir: 15, temp: 13 },
+        { hour: '17:00', pm25: 44, windSpeed: 7,  windDir: 10, temp: 11 },
+        { hour: '18:00', pm25: 55, windSpeed: 5,  windDir: 355, temp: 10 },
+        { hour: '19:00', pm25: 48, windSpeed: 6,  windDir: 340, temp: 9 }
+      ]
+    };
+
+    // Bölgesel Kirlilik Kaynakları ve Etkili Rüzgâr Açıları
+    const pollutionSources = [
+      { name: 'Çatalağzı Termik Santrali', desc: 'Sanayi bacası emisyonları (SO₂, PM2.5)', targetAngle: 15, distance: '1.8 km' },
+      { name: 'D100 / D010 Sahil Yolu Trafiği', desc: 'Yoğun araç ve ağır vasıta egzozu', targetAngle: 95, distance: '0.6 km' },
+      { name: 'Şehir İçi Araç Trafiği', desc: 'Sabah ve akşam pik saat emisyonları', targetAngle: 200, distance: '0.4 km' },
+      { name: 'Bölgesel Konut Isınması', desc: 'Doğalgaz ve kömür sobası/kombi dumanı', targetAngle: 260, distance: '0.3 km' },
+      { name: 'Liman Faaliyetleri', desc: 'Kömür elleçleme ve yükleme tozu', targetAngle: 330, distance: '1.5 km' }
+    ];
+
+    // ---------------------------------------------------------
+    // 2. YARDIMCI MATEMATİK VE YÖN FONKSİYONLARI
+    // ---------------------------------------------------------
+    function getDirectionName(deg) {
+      const d = ((deg % 360) + 360) % 360;
+      if (d >= 337.5 || d < 22.5) return 'Kuzey';
+      if (d < 67.5) return 'Kuzeydoğu';
+      if (d < 112.5) return 'Doğu';
+      if (d < 157.5) return 'Güneydoğu';
+      if (d < 202.5) return 'Güney';
+      if (d < 247.5) return 'Güneybatı';
+      if (d < 292.5) return 'Batı';
+      return 'Kuzeybatı';
+    }
+
+    // İki açı arasındaki en kısa fark (0-180°)
+    function angleDiff(a, b) {
+      const diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    // 9. Sınıf Ağırlıklı Puanlama ile 0-100 Risk Skoru Hesabı
+    function calculateRiskScore(pm25, windSpeed, windDir, temp) {
+      // 1) PM2.5 Oranı (%55 ağırlık): 0-80 µg/m³ arası 0-100'e oranlanır
+      const pmScore = Math.min(100, (pm25 / 80) * 100);
+
+      // 2) Rüzgâr Hızı Seyrelmesi (%20 ağırlık): Hız düşükse risk yüksek
+      const windSpeedScore = Math.max(0, 100 - (windSpeed / 30) * 100);
+
+      // 3) Rüzgâr Yönü - Santral Açısı (15°) (%15 ağırlık)
+      const diffFromPlant = angleDiff(windDir, 15);
+      const dirScore = Math.max(0, 100 - (diffFromPlant / 180) * 100);
+
+      // 4) Sıcaklık / Evsel Isınma Etkisi (%10 ağırlık): Soğuk havada risk artar
+      const tempScore = Math.max(0, Math.min(100, ((25 - temp) / 30) * 100));
+
+      const total = (pmScore * 0.55) + (windSpeedScore * 0.20) + (dirScore * 0.15) + (tempScore * 0.10);
+      return Math.round(Math.max(0, Math.min(100, total)));
+    }
+
+    function getRiskDetails(score) {
+      if (score < 35) {
+        return {
+          level: 'Düşük (Düzey 1–2)',
+          color: '#10b981', // emerald-500
+          badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          boxClass: 'bg-emerald-50 border-emerald-200',
+          iconClass: 'text-emerald-600',
+          duration: '30–45 dakika',
+          note: 'Hava temiz. Pencereleri rahatça açıp tam havalandırma yapabilirsiniz.',
+          shortLabel: 'Düşük'
+        };
+      } else if (score < 65) {
+        return {
+          level: 'Orta (Düzey 3)',
+          color: '#f59e0b', // amber-500
+          badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+          boxClass: 'bg-amber-50 border-amber-200',
+          iconClass: 'text-amber-600',
+          duration: '15–20 dakika',
+          note: 'Kısa süreli ve karşılıklı (çapraz) havalandırma uygundur.',
+          shortLabel: 'Orta'
+        };
+      } else {
+        return {
+          level: 'Yüksek (Düzey 4–5)',
+          color: '#ef4444', // red-500
+          badgeClass: 'bg-red-100 text-red-800 border-red-200',
+          boxClass: 'bg-red-50 border-red-200',
+          iconClass: 'text-red-600',
+          duration: 'Önerilmez (5 dk max)',
+          note: 'Kirlilik yüksek. Mümkünse pencere açmayın, rüzgârın yön değiştirmesini bekleyin.',
+          shortLabel: 'Yüksek (Önerilmez)'
+        };
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. EKRAN GÜNCELLEME FONKSİYONLARI
+    // ---------------------------------------------------------
+    function updateDashboard() {
+      const score = calculateRiskScore(state.pm25, state.windSpeed, state.windDir, state.temp);
+      const info = getRiskDetails(score);
+
+      // Skor ve Yarım Daire Gauge Güncelleme
+      document.getElementById('riskScoreValue').textContent = score;
+      const badge = document.getElementById('riskLevelBadge');
+      badge.textContent = info.level;
+      badge.className = `mt-1 text-xs font-bold px-2.5 py-0.5 rounded-full border ${info.badgeClass}`;
+
+      const arc = document.getElementById('gaugeArc');
+      const arcLength = 251.2;
+      arc.style.strokeDashoffset = arcLength - (arcLength * score / 100);
+      arc.style.stroke = info.color;
+
+      // Pencere Açma Önerisi
+      const recBox = document.getElementById('recommendationBox');
+      recBox.className = `mt-5 p-4 rounded-xl border flex items-center justify-center gap-4 text-left ${info.boxClass}`;
+      document.getElementById('windowIcon').className = `w-7 h-7 ${info.iconClass}`;
+      document.getElementById('ventilationTime').textContent = info.duration;
+      document.getElementById('ventilationNote').textContent = info.note;
+
+      // Küçük özet kutuları
+      const dirText = `${getDirectionName(state.windDir)} (${state.windDir}°)`;
+      document.getElementById('dispWindSpeed').textContent = state.windSpeed;
+      document.getElementById('dispWindDir').textContent = dirText;
+      document.getElementById('dispTemp').textContent = state.temp;
+      document.getElementById('dispPm25').textContent = state.pm25;
+
+      // Kaydırıcı etiketleri
+      document.getElementById('valPm25').textContent = state.pm25;
+      document.getElementById('valWindSpeed').textContent = state.windSpeed;
+      document.getElementById('valWindDir').textContent = `${state.windDir}° (${getDirectionName(state.windDir)})`;
+      document.getElementById('valTemp').textContent = state.temp;
+
+      // Diğer sekmeleri de güncel tut
+      renderSources();
+    }
+
+    function renderForecast() {
+      const chart = document.getElementById('forecastChart');
+      const labels = document.getElementById('forecastLabels');
+      const list = document.getElementById('forecastList');
+
+      chart.innerHTML = '';
+      labels.innerHTML = '';
+      list.innerHTML = '';
+
+      state.hourlyForecast.forEach(item => {
+        const score = calculateRiskScore(item.pm25, item.windSpeed, item.windDir, item.temp);
+        const info = getRiskDetails(score);
+
+        // Çubuk grafik
+        const barWrap = document.createElement('div');
+        barWrap.className = 'flex-1 flex flex-col items-center justify-end h-full';
+        barWrap.innerHTML = `
+          <span class="text-[10px] font-bold text-slate-600 mb-1">${score}</span>
+          <div class="w-full max-w-[38px] rounded-t-lg transition-all duration-300" style="height: ${Math.max(12, score)}%; background-color: ${info.color};"></div>
+        `;
+        chart.appendChild(barWrap);
+
+        // Saat etiketi
+        const lbl = document.createElement('div');
+        lbl.className = 'flex-1 text-center';
+        lbl.textContent = item.hour;
+        labels.appendChild(lbl);
+
+        // Liste satırı
+        const row = document.createElement('div');
+        row.className = 'py-2.5 flex items-center justify-between gap-2 text-xs';
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-slate-800 w-12">${item.hour}</span>
+            <span class="text-slate-500">PM2.5: ${item.pm25} µg/m³ · Rüzgâr: ${item.windSpeed} km/sa</span>
+          </div>
+          <span class="font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${info.badgeClass}">
+            ${info.shortLabel}
+          </span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderSources() {
+      const container = document.getElementById('sourcesList');
+      document.getElementById('sourcesWindSummary').textContent = `${getDirectionName(state.windDir)} (${state.windDir}°)`;
+      container.innerHTML = '';
+
+      pollutionSources.forEach(src => {
+        const diff = angleDiff(state.windDir, src.targetAngle);
+        let badgeHtml = '';
+        let cardBorder = 'border-slate-200';
+
+        if (diff <= 45) {
+          badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-200 shrink-0">Riski Artırıyor</span>';
+          cardBorder = 'border-red-200 bg-red-50/30';
+        } else if (diff <= 90) {
+          badgeHtml = '<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 shrink-0">Kısmi Etki</span>';
+        } else {
+          badgeHtml = '<span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Düşük Etki</span>';
+        }
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-xl border flex items-center justify-between gap-3 ${cardBorder}`;
+        card.innerHTML = `
+          <div>
+            <p class="text-sm font-bold text-slate-900">${src.name}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${src.desc} · Mesafe: <strong>${src.distance}</strong></p>
+          </div>
+          ${badgeHtml}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateSavings() {
+      const pct = state.savingsPercent / 100;
+      const baseCost = state.fuel === 'gas' ? 2500 : 2200; // ₺
+      const baseCo2 = state.fuel === 'gas' ? 350 : 650;    // kg
+
+      const savedMoney = Math.round(baseCost * pct);
+      const savedCo2 = Math.round(baseCo2 * pct);
+
+      document.getElementById('valSavings').textContent = state.savingsPercent;
+      document.getElementById('resultMoney').textContent = `₺${savedMoney.toLocaleString('tr-TR')}`;
+      document.getElementById('resultCo2').textContent = `${savedCo2} kg`;
+    }
+
+    // ---------------------------------------------------------
+    // 4. OPEN-METEO CANLI API BAĞLANTISI
+    // ---------------------------------------------------------
+    async function fetchLiveData() {
+      const btn = document.getElementById('btnFetchLive');
+      const icon = document.getElementById('refreshIcon');
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      const timeEl = document.getElementById('lastUpdateTime');
+
+      btn.disabled = true;
+      icon.classList.add('animate-spin');
+      text.textContent = 'Zonguldak/Çatalağzı için canlı veriler alınıyor...';
+
+      const weatherUrl = 'https://api.open-meteo.com/v1/forecast?latitude=41.5180&longitude=31.8920&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&timezone=Europe%2FIstanbul';
+      const aqUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.5180&longitude=31.8920&hourly=pm10,pm2_5,sulphur_dioxide,nitrogen_dioxide,european_aqi&timezone=Europe%2FIstanbul';
+
+      try {
+        const [wRes, aqRes] = await Promise.all([fetch(weatherUrl), fetch(aqUrl)]);
+        if (!wRes.ok || !aqRes.ok) throw new Error('API yanıt vermedi');
+
+        const wData = await wRes.json();
+        const aqData = await aqRes.json();
+
+        const nowHour = new Date().getHours();
+        const idx = Math.min(nowHour, wData.hourly.time.length - 1);
+
+        state.temp = Math.round(wData.hourly.temperature_2m[idx] ?? 14);
+        state.windSpeed = Math.round(wData.hourly.wind_speed_10m[idx] ?? 10);
+        state.windDir = Math.round(wData.hourly.wind_direction_10m[idx] ?? 15);
+        state.pm25 = Math.round(aqData.hourly.pm2_5[idx] ?? 25);
+
+        // 6 saatlik tahmin dizisini doldur
+        const newForecast = [];
+        for (let i = 0; i < 6; i++) {
+          const fIdx = Math.min(idx + i, wData.hourly.time.length - 1);
+          const timeStr = (wData.hourly.time[fIdx] || '').slice(11, 16) || `${(nowHour + i) % 24}:00`;
+          newForecast.push({
+            hour: timeStr,
+            pm25: Math.round(aqData.hourly.pm2_5[fIdx] ?? state.pm25),
+            windSpeed: Math.round(wData.hourly.wind_speed_10m[fIdx] ?? state.windSpeed),
+            windDir: Math.round(wData.hourly.wind_direction_10m[fIdx] ?? state.windDir),
+            temp: Math.round(wData.hourly.temperature_2m[fIdx] ?? state.temp)
+          });
+        }
+        state.hourlyForecast = newForecast;
+
+        // Kaydırıcıları senkronize et
+        document.getElementById('sliderPm25').value = state.pm25;
+        document.getElementById('sliderWindSpeed').value = state.windSpeed;
+        document.getElementById('sliderWindDir').value = state.windDir;
+        document.getElementById('sliderTemp').value = state.temp;
+
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+        text.textContent = 'Canlı Open-Meteo verileri başarıyla güncellendi (Zonguldak / Çatalağzı).';
+        timeEl.textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      } catch (err) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0';
+        text.textContent = 'API bağlantısı kurulamadı; simülasyon verileriyle çalışılıyor.';
+        timeEl.textContent = '';
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove('animate-spin');
+        updateDashboard();
+        renderForecast();
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 5. OLAY DİNLEYİCİLERİ (EVENT LISTENERS)
+    // ---------------------------------------------------------
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('border-sky-600', 'text-sky-700', 'font-semibold');
+          b.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+        });
+        btn.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+        btn.classList.add('border-sky-600', 'text-sky-700', 'font-semibold');
+      });
+    });
+
+    // Simülasyon kaydırıcıları
+    document.getElementById('sliderPm25').addEventListener('input', e => {
+      state.pm25 = Number(e.target.value);
+      updateDashboard();
+    });
+    document.getElementById('sliderWindSpeed').addEventListener('input', e => {
+      state.windSpeed = Number(e.target.value);
+      updateDashboard();
+    });
+    document.getElementById('sliderWindDir').addEventListener('input', e => {
+      state.windDir = Number(e.target.value);
+      updateDashboard();
+    });
+    document.getElementById('sliderTemp').addEventListener('input', e => {
+      state.temp = Number(e.target.value);
+      updateDashboard();
+    });
+
+    // Tasarruf hesaplayıcısı
+    document.getElementById('sliderSavings').addEventListener('input', e => {
+      state.savingsPercent = Number(e.target.value);
+      updateSavings();
+    });
+    document.getElementById('fuelGas').addEventListener('click', () => {
+      state.fuel = 'gas';
+      document.getElementById('fuelGas').className = 'fuel-btn py-2.5 px-4 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 text-sm font-bold transition';
+      document.getElementById('fuelCoal').className = 'fuel-btn py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 transition';
+      updateSavings();
+    });
+    document.getElementById('fuelCoal').addEventListener('click', () => {
+      state.fuel = 'coal';
+      document.getElementById('fuelCoal').className = 'fuel-btn py-2.5 px-4 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-800 text-sm font-bold transition';
+      document.getElementById('fuelGas').className = 'fuel-btn py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-semibold hover:bg-slate-50 transition';
+      updateSavings();
+    });
+
+    // Canlı veri butonu
+    document.getElementById('btnFetchLive').addEventListener('click', fetchLiveData);
+
+    // İlk yükleme
+    updateDashboard();
+    renderForecast();
+    updateSavings();
+  </script>
+</body>
+</html>
